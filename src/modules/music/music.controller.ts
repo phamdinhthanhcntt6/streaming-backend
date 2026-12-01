@@ -6,8 +6,8 @@ import {
   CreditRole,
   Prisma,
 } from "../../generated/prisma/client.js";
-import { recordPlay } from "./music.service.js";
-import type { RecordPlayInput } from "./music.schema.js";
+import type { PlayHistoryQuery, RecordPlayInput } from "./music.schema.js";
+import { getPlayHistory, recordPlay } from "./music.service.js";
 
 const periods = new Set<string>(Object.values(ChartPeriod));
 
@@ -220,4 +220,13 @@ export const recordTrackPlay = async (req: Request, res: Response) => {
     }
     throw error;
   }
+};
+
+export const getMyPlayHistory = async (_req: Request, res: Response) => {
+  const userId = res.locals.userId as string;
+  const query = res.locals.query as PlayHistoryQuery;
+
+  const history = await getPlayHistory(userId, query);
+
+  return res.status(200).json(history);
 };

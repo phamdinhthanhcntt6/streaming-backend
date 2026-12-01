@@ -7,3 +7,10 @@ export const recordPlaySchema = z.object({
 });
 
 export type RecordPlayInput = z.infer<typeof recordPlaySchema>;
+
+export const playHistoryQuerySchema = z.object({
+  cursor: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export type PlayHistoryQuery = z.infer<typeof playHistoryQuerySchema>;

@@ -1,7 +1,11 @@
 import { prisma } from "../../core/db.js";
 import { AppError } from "../../core/errors.js";
-import { TrackStatus } from "../../generated/prisma/client.js";
-import type { RecordPlayInput } from "./music.schema.js";
+import {
+  CreditRole,
+  Prisma,
+  TrackStatus,
+} from "../../generated/prisma/client.js";
+import type { PlayHistoryQuery, RecordPlayInput } from "./music.schema.js";
 
 const COMPLETED_RATIO = 0.9;
 
@@ -42,4 +46,86 @@ export const recordPlay = async (
   ]);
 
   return { id: play.id, playCount };
+};
+
+interface HistoryRow {
+  id: string;
+  trackId: string;
+  playedAt: Date;
+  progressMs: number;
+  completed: boolean;
+}
+
+export const getPlayHistory = async (
+  userId: string,
+  { cursor, limit }: PlayHistoryQuery,
+) => {
+  const afterCursor = cursor
+    ? Prisma.sql`AND (h."playedAt",h.id) < (SELECT "playedAt", id FROM "PlayHistory" WHERE id = ${cursor} AND "userId" = ${userId})`
+    : Prisma.empty;
+
+  const rows = await prisma.$queryRaw<HistoryRow[]>`
+    SELECT h.id, h."trackId", h."playedAt", h."progressMs", h.completed
+    FROM (
+      SELECT *,
+        LAG("trackId") OVER (ORDER BY "playedAt" DESC, id DESC) AS "prevTrackId"
+      FROM "PlayHistory"
+      WHERE "userId" = ${userId}
+    ) h
+    WHERE h."prevTrackId" IS DISTINCT FROM h."trackId"
+    ${afterCursor}
+    ORDER BY h."playedAt" DESC, h.id DESC
+    LIMIT ${limit + 1}
+  `;
+
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+
+  const tracks = await prisma.track.findMany({
+    where: {
+      id: { in: page.map((row) => row.trackId) },
+      status: TrackStatus.PUBLISHED,
+    },
+    select: {
+      id: true,
+      title: true,
+      slug: true,
+      durationMs: true,
+      coverUrl: true,
+      audioUrl: true,
+      credits: {
+        where: {
+          role: { in: [CreditRole.PRIMARY_ARTIST, CreditRole.FEATURED_ARTIST] },
+        },
+        orderBy: { position: "asc" },
+        select: { artist: { select: { id: true, name: true } } },
+      },
+    },
+  });
+
+  const trackById = new Map(tracks.map((track) => [track.id, track]));
+
+  const items = page.flatMap((row) => {
+    const track = trackById.get(row.trackId);
+    if (!track) return [];
+
+    const { credits, ...trackInfo } = track;
+    return [
+      {
+        id: row.id,
+        playedAt: row.playedAt,
+        progressMs: row.progressMs,
+        completed: row.completed,
+        track: {
+          ...trackInfo,
+          artists: credits.map((credit) => credit.artist),
+        },
+      },
+    ];
+  });
+
+  return {
+    items,
+    nextCursor: hasMore ? page[page.length - 1]!.id : null,
+  };
 };
