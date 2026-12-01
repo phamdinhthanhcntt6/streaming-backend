@@ -135,5 +135,5 @@ export const clearPlayHistory = async (userId: string) => {
     where: { userId },
   });
 
-  return { deleteCount: count };
+  return { deletedCount: count };
 };
