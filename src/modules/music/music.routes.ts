@@ -1,16 +1,17 @@
 import { Router } from "express";
+import {
+  validateBody,
+  validateQuery,
+} from "../../core/middlewares/validate.js";
 import { optionalAuth, requireAuth } from "../auth/auth.middleware.js";
 import {
   addFavoriteTrack,
+  clearMyPlayHistory,
   getMusicDashboard,
   getMyPlayHistory,
   recordTrackPlay,
   removeFavoriteTrack,
 } from "./music.controller.js";
-import {
-  validateBody,
-  validateQuery,
-} from "../../core/middlewares/validate.js";
 import { playHistoryQuerySchema, recordPlaySchema } from "./music.schema.js";
 
 const router = Router();
@@ -30,5 +31,6 @@ router.get(
   validateQuery(playHistoryQuerySchema),
   getMyPlayHistory,
 );
+router.delete("/me/history", requireAuth, clearMyPlayHistory);
 
 export default router;

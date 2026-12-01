@@ -7,7 +7,11 @@ import {
   Prisma,
 } from "../../generated/prisma/client.js";
 import type { PlayHistoryQuery, RecordPlayInput } from "./music.schema.js";
-import { getPlayHistory, recordPlay } from "./music.service.js";
+import {
+  clearPlayHistory,
+  getPlayHistory,
+  recordPlay,
+} from "./music.service.js";
 
 const periods = new Set<string>(Object.values(ChartPeriod));
 
@@ -229,4 +233,10 @@ export const getMyPlayHistory = async (_req: Request, res: Response) => {
   const history = await getPlayHistory(userId, query);
 
   return res.status(200).json(history);
+};
+
+export const clearMyPlayHistory = async (_req: Request, res: Response) => {
+  const userId = res.locals.userId as string;
+  await clearPlayHistory(userId);
+  return res.status(204).end();
 };

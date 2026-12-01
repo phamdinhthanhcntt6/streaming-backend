@@ -129,3 +129,11 @@ export const getPlayHistory = async (
     nextCursor: hasMore ? page[page.length - 1]!.id : null,
   };
 };
+
+export const clearPlayHistory = async (userId: string) => {
+  const { count } = await prisma.playHistory.deleteMany({
+    where: { userId },
+  });
+
+  return { deleteCount: count };
+};
