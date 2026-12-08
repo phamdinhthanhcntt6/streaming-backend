@@ -14,3 +14,12 @@ export const playHistoryQuerySchema = z.object({
 });
 
 export type PlayHistoryQuery = z.infer<typeof playHistoryQuerySchema>;
+
+export const trackSlugParamsSchema = z.object({
+  slug: z
+    .string()
+    .max(200)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Invalid slug"),
+});
+
+export type TrackSlugParams = z.infer<typeof trackSlugParamsSchema>;

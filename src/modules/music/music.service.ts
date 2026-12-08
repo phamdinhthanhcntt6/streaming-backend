@@ -137,3 +137,71 @@ export const clearPlayHistory = async (userId: string) => {
 
   return { deletedCount: count };
 };
+
+const ARTIST_ROLES: CreditRole[] = [
+  CreditRole.PRIMARY_ARTIST,
+  CreditRole.FEATURED_ARTIST,
+];
+
+export const getTrackBySlug = async (slug: string, userId: string | null) => {
+  const [track, favorite] = await Promise.all([
+    prisma.track.findUnique({
+      where: { slug, status: TrackStatus.PUBLISHED },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        description: true,
+        durationMs: true,
+        coverUrl: true,
+        audioUrl: true,
+        lyrics: true,
+        releaseDate: true,
+        playCount: true,
+        album: {
+          select: { id: true, title: true, slug: true, coverUrl: true },
+        },
+        credits: {
+          orderBy: { position: "asc" },
+          select: {
+            role: true,
+            artist: {
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                avatarUrl: true,
+                isVerified: true,
+              },
+            },
+          },
+        },
+        genres: { select: { genre: { select: { name: true, slug: true } } } },
+        _count: { select: { favorites: true } },
+      },
+    }),
+    userId
+      ? prisma.favoriteTrack.findFirst({
+          where: { userId, track: { slug } },
+          select: { trackId: true },
+        })
+      : null,
+  ]);
+
+  if (!track) throw new AppError(404, "Track not found");
+
+  const { credits, genres, _count, ...rest } = track;
+
+  return {
+    ...rest,
+    artists: credits
+      .filter((c) => ARTIST_ROLES.includes(c.role))
+      .map((c) => ({ ...c.artist, role: c.role })),
+    composers: credits
+      .filter((c) => c.role === CreditRole.COMPOSER)
+      .map((c) => c.artist),
+    genres: genres.map((g) => g.genre),
+    favoriteCount: _count.favorites,
+    isFavorite: favorite !== null,
+  };
+};

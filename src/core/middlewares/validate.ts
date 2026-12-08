@@ -36,3 +36,20 @@ export const validateQuery =
     res.locals.query = result.data;
     return next();
   };
+
+export const validateParams =
+  (schema: ZodType) => (req: Request, res: Response, next: NextFunction) => {
+    const result = schema.safeParse(req.params);
+
+    if (!result.success) {
+      return res.status(400).json({
+        message: "Invalid params",
+        errors: result.error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
+      });
+    }
+    res.locals.params = result.data;
+    return next();
+  };

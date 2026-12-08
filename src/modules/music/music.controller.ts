@@ -6,10 +6,15 @@ import {
   CreditRole,
   Prisma,
 } from "../../generated/prisma/client.js";
-import type { PlayHistoryQuery, RecordPlayInput } from "./music.schema.js";
+import type {
+  PlayHistoryQuery,
+  RecordPlayInput,
+  TrackSlugParams,
+} from "./music.schema.js";
 import {
   clearPlayHistory,
   getPlayHistory,
+  getTrackBySlug,
   recordPlay,
 } from "./music.service.js";
 
@@ -239,4 +244,13 @@ export const clearMyPlayHistory = async (_req: Request, res: Response) => {
   const userId = res.locals.userId as string;
   await clearPlayHistory(userId);
   return res.status(204).end();
+};
+
+export const getTrackDetail = async (_req: Request, res: Response) => {
+  const userId = (res.locals.userId as string | undefined) ?? null;
+  const { slug } = res.locals.params as TrackSlugParams;
+
+  const track = await getTrackBySlug(slug, userId);
+
+  return res.status(200).json(track);
 };

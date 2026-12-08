@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   validateBody,
+  validateParams,
   validateQuery,
 } from "../../core/middlewares/validate.js";
 import { optionalAuth, requireAuth } from "../auth/auth.middleware.js";
@@ -9,10 +10,15 @@ import {
   clearMyPlayHistory,
   getMusicDashboard,
   getMyPlayHistory,
+  getTrackDetail,
   recordTrackPlay,
   removeFavoriteTrack,
 } from "./music.controller.js";
-import { playHistoryQuerySchema, recordPlaySchema } from "./music.schema.js";
+import {
+  playHistoryQuerySchema,
+  recordPlaySchema,
+  trackSlugParamsSchema,
+} from "./music.schema.js";
 
 const router = Router();
 
@@ -32,5 +38,11 @@ router.get(
   getMyPlayHistory,
 );
 router.delete("/me/history", requireAuth, clearMyPlayHistory);
+router.get(
+  "/tracks/:slug",
+  optionalAuth,
+  validateParams(trackSlugParamsSchema),
+  getTrackDetail,
+);
 
 export default router;
