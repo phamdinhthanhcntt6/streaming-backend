@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { recordPlayLimiter } from "../../core/middlewares/rateLimit.js";
 import {
   validateBody,
   validateParams,
@@ -28,6 +29,7 @@ router.delete("/tracks/:trackId/favorite", requireAuth, removeFavoriteTrack);
 router.post(
   "/tracks/:trackId/plays",
   optionalAuth,
+  recordPlayLimiter,
   validateBody(recordPlaySchema),
   recordTrackPlay,
 );
