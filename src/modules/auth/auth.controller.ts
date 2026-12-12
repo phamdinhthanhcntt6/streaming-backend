@@ -99,12 +99,30 @@ export const login = async (req: Request, res: Response) => {
   // 1. Tìm User trong Database
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user || !user.password) {
+    req.log.warn(
+      {
+        event: "login_failed",
+        reason: user ? "no_password" : "unknown_email",
+        userId: user?.id,
+        ip: req.ip,
+      },
+      "Login failed",
+    );
     throw new AppError(401, "Incorrect email or password");
   }
 
   // 2. So sánh mật khẩu người dùng nhập với mật khẩu đã băm trong DB
   const isMatch = await bcrypt.compare(password, user.password);
   if (!isMatch) {
+    req.log.warn(
+      {
+        event: "login_failed",
+        reason: "wrong_password",
+        userId: user.id,
+        ip: req.ip,
+      },
+      "Login failed",
+    );
     throw new AppError(401, "Incorrect email or password");
   }
 
@@ -173,6 +191,10 @@ export const validateGoogleOAuthState = (
     timingSafeEqual(receivedBuffer, storedBuffer);
 
   if (!isValidState) {
+    req.log.warn(
+      { event: "oauth_failed", reason: "invalid_state", ip: req.ip },
+      "Google login failed",
+    );
     return res.redirect(getClientRedirectUrl("invalid_oauth_state"));
   }
 
@@ -190,16 +212,27 @@ export const googleLoginCallback = (req: Request, res: Response) => {
   return res.redirect(getClientRedirectUrl());
 };
 
-export const googleLoginFailure = (_req: Request, res: Response) =>
-  res.redirect(getClientRedirectUrl("google_auth_failed"));
+export const googleLoginFailure = (req: Request, res: Response) => {
+  req.log.warn(
+    { event: "oauth_failed", reason: "denied" },
+    "Google login failed",
+  );
+  return res.redirect(getClientRedirectUrl("google_auth_failed"));
+};
 
 // Redirect browser-based OAuth errors instead of returning an API JSON error.
 export const googleLoginError = (
-  _error: unknown,
-  _req: Request,
+  error: unknown,
+  req: Request,
   res: Response,
   _next: NextFunction,
-) => res.redirect(getClientRedirectUrl("google_auth_failed"));
+) => {
+  req.log.error(
+    { err: error, event: "oauth_failed", reason: "provider_error" },
+    "Google login failed",
+  );
+  return res.redirect(getClientRedirectUrl("google_auth_failed"));
+};
 
 // [GET] CURRENT USER
 export const me = async (_req: Request, res: Response) => {
