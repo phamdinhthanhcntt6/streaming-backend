@@ -1,15 +1,20 @@
 import { z } from "zod";
 
+const httpUrl = z
+  .url({
+    protocol: /^https?$/,
+    hostname: z.regexes.domain,
+    error: "Each link must be a website URL starting with http:// or https://",
+  })
+  .max(500);
+
 export const createVerificationRequestSchema = z.object({
   artistName: z
     .string()
     .trim()
     .min(1, "Artist name is required")
     .max(200, "Artist name must be at most 200 characters"),
-  links: z
-    .array(z.url("Each link must be a valid URL").max(500))
-    .max(10, "You can add at most 10 links")
-    .default([]),
+  links: z.array(httpUrl).max(10, "You can add at most 10 links").default([]),
 });
 
 export const reviewVerificationRequestSchema = z.object({

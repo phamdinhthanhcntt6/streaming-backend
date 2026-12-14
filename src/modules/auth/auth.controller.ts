@@ -18,6 +18,10 @@ const ACCESS_TOKEN_COOKIE = "access_token";
 const GOOGLE_OAUTH_STATE_COOKIE = "google_oauth_state";
 const ACCESS_TOKEN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const OAUTH_STATE_MAX_AGE_MS = 10 * 60 * 1000;
+const BCRYPT_ROUNDS = 10;
+// Compared against when the email has no password, so that a missing account
+// takes as long to reject as a wrong password (no timing leak).
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync("timing-safe-dummy", BCRYPT_ROUNDS);
 
 const authCookieOptions = {
   httpOnly: true,
@@ -70,7 +74,7 @@ export const register = async (req: Request, res: Response) => {
   }
 
   // 2. Mã hóa mật khẩu (Băm 10 vòng)
-  const salt = await bcrypt.genSalt(10);
+  const salt = await bcrypt.genSalt(BCRYPT_ROUNDS);
   const hashedPassword = await bcrypt.hash(password, salt);
 
   // 3. Lưu User mới vào Database
@@ -98,29 +102,21 @@ export const login = async (req: Request, res: Response) => {
 
   // 1. Tìm User trong Database
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || !user.password) {
-    req.log.warn(
-      {
-        event: "login_failed",
-        reason: user ? "no_password" : "unknown_email",
-        userId: user?.id,
-        ip: req.ip,
-      },
-      "Login failed",
-    );
-    throw new AppError(401, "Incorrect email or password");
-  }
 
-  // 2. So sánh mật khẩu người dùng nhập với mật khẩu đã băm trong DB
-  const isMatch = await bcrypt.compare(password, user.password);
-  if (!isMatch) {
+  // 2. Luôn chạy bcrypt, kể cả khi không có user, để mọi trường hợp
+  //    thất bại mất cùng một khoảng thời gian.
+  const isMatch = await bcrypt.compare(
+    password,
+    user?.password ?? DUMMY_PASSWORD_HASH,
+  );
+
+  if (!user || !user.password || !isMatch) {
+    let reason = "wrong_password";
+    if (!user) reason = "unknown_email";
+    else if (!user.password) reason = "no_password";
+
     req.log.warn(
-      {
-        event: "login_failed",
-        reason: "wrong_password",
-        userId: user.id,
-        ip: req.ip,
-      },
+      { event: "login_failed", reason, userId: user?.id, ip: req.ip },
       "Login failed",
     );
     throw new AppError(401, "Incorrect email or password");
@@ -309,7 +305,7 @@ export const changePassword = async (req: Request, res: Response) => {
     }
   }
 
-  const hashedPassword = await bcrypt.hash(newPassword, 10);
+  const hashedPassword = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
 
   await prisma.user.update({
     where: { id: user.id },

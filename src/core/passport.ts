@@ -2,6 +2,7 @@ import passport, { type AuthenticateOptions } from "passport";
 import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 import { prisma } from "./db.js";
 import { env } from "./env.js";
+import { logger } from "./logger.js";
 
 const GOOGLE_PROVIDER = "google";
 
@@ -77,6 +78,8 @@ passport.use(
             );
           }
 
+          const wasEmailVerified = userWithSameEmail.emailVerifiedAt !== null;
+
           const linkedUser = await prisma.user.update({
             where: { id: userWithSameEmail.id },
             data: {
@@ -85,7 +88,15 @@ passport.use(
               avatarUrl: userWithSameEmail.avatarPublicId
                 ? userWithSameEmail.avatarUrl
                 : (googleAvatarUrl ?? userWithSameEmail.avatarUrl),
+              ...(wasEmailVerified ? {} : { password: null }),
+              emailVerifiedAt: userWithSameEmail.emailVerifiedAt ?? new Date(),
             },
+          });
+
+          logger.info({
+            event: "google_account_linked",
+            userId: linkedUser.id,
+            passwordRemoved: !wasEmailVerified,
           });
 
           return done(null, linkedUser);
@@ -101,12 +112,15 @@ passport.use(
             provider: GOOGLE_PROVIDER,
             providerId: googleId,
             avatarUrl: googleAvatarUrl ?? null,
+            emailVerifiedAt: new Date(),
           },
         });
 
         return done(null, newUser);
       } catch (error) {
-        return done(error instanceof Error ? error : new Error("Google login failed"));
+        return done(
+          error instanceof Error ? error : new Error("Google login failed"),
+        );
       }
     },
   ),
