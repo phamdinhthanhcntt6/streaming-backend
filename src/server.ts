@@ -13,6 +13,7 @@ import authRoutes from "./modules/auth/auth.routes.js";
 import imageRoutes from "./modules/image/image.routes.js";
 import musicRoutes from "./modules/music/music.routes.js";
 import verificationRoutes from "./modules/verification/verification.routes.js";
+import { verifyOrigin } from "./core/middlewares/verifyOrigin.js";
 
 const app = express();
 
@@ -31,6 +32,7 @@ app.use(
 );
 
 app.use("/api", apiLimiter);
+app.use("/api", verifyOrigin);
 
 app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
