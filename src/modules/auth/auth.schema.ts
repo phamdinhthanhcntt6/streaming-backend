@@ -1,11 +1,17 @@
 import { z } from "zod";
+const BCRYPT_MAX_BYTES = 72;
+
+const newPasswordSchema = z
+  .string()
+  .min(8, "Password must be at least 8 characters")
+  .refine(
+    (value) => Buffer.byteLength(value, "utf-8") <= BCRYPT_MAX_BYTES,
+    "Password is too long",
+  );
 
 export const registerSchema = z.object({
   email: z.email("Invalid email address").max(254),
-  password: z
-    .string()
-    .min(6, "Password must be at least 6 characters")
-    .max(72, "Password must be at most 72 characters"),
+  password: newPasswordSchema,
   displayName: z
     .string()
     .trim()
@@ -21,10 +27,7 @@ export const loginSchema = z.object({
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1).optional(),
-    newPassword: z
-      .string()
-      .min(6, "Password must be at least 6 characters")
-      .max(72, "Password must be at most 72 characters"),
+    newPassword: newPasswordSchema,
     confirmPassword: z.string().min(1, "Please confirm your password"),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
