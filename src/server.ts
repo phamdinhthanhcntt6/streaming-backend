@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { env } from "./core/env.js";
 import { logger } from "./core/logger.js";
 import { errorHandler } from "./core/middlewares/errorHandler.js";
+import { apiLimiter } from "./core/middlewares/rateLimit.js";
 import { requestLogger } from "./core/middlewares/requestLogger.js";
 import { passport } from "./core/passport.js";
 import { registerProcessErrorHandlers } from "./core/processErrors.js";
@@ -25,9 +26,11 @@ app.use(
   cors({
     origin: env.CLIENT_URL,
     credentials: true,
-    exposedHeaders: ["X-Request-Id"],
+    exposedHeaders: ["X-Request-Id", "Retry-After"],
   }),
 );
+
+app.use("/api", apiLimiter);
 
 app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());

@@ -1,4 +1,10 @@
 import { Router } from "express";
+import {
+  loginEmailLimiter,
+  loginIpLimiter,
+  passwordCheckLimiter,
+  registerLimiter,
+} from "../../core/middlewares/rateLimit.js";
 import { validateBody } from "../../core/middlewares/validate.js";
 import { passport } from "../../core/passport.js";
 import {
@@ -24,8 +30,19 @@ import {
 
 const router = Router();
 
-router.post("/register", validateBody(registerSchema), register);
-router.post("/login", validateBody(loginSchema), login);
+router.post(
+  "/register",
+  validateBody(registerSchema),
+  registerLimiter,
+  register,
+);
+router.post(
+  "/login",
+  loginIpLimiter,
+  validateBody(loginSchema),
+  loginEmailLimiter,
+  login,
+);
 router.post("/logout", logout);
 router.get("/me", requireAuth, me);
 router.get("/google", startGoogleLogin);
@@ -43,12 +60,14 @@ router.get("/google/failure", googleLoginFailure);
 router.post(
   "/change-password",
   requireAuth,
+  passwordCheckLimiter,
   validateBody(changePasswordSchema),
   changePassword,
 );
 router.delete(
   "/delete-account",
   requireAuth,
+  passwordCheckLimiter,
   validateBody(deleteAccountSchema),
   deleteAccount,
 );
