@@ -7,12 +7,36 @@ import { Role } from "../../generated/prisma/client.js";
 interface AccessTokenPayload {
   userId: string;
   email: string;
+  tokenVersion: number;
 }
 
-const getAccessTokenPayload = (token: string) =>
-  jwt.verify(token, env.JWT_SECRET) as AccessTokenPayload;
+const verifyToken = (token: string) => {
+  try {
+    return jwt.verify(token, env.JWT_SECRET, {
+      algorithms: ["HS256"],
+    }) as AccessTokenPayload;
+  } catch {
+    return null;
+  }
+};
 
-export const requireAuth = (
+const getValidUserId = async (token: string) => {
+  const payload = verifyToken(token);
+  if (!payload) return null;
+
+  const user = await prisma.user.findUnique({
+    where: { id: payload.userId },
+    select: { tokenVersion: true },
+  });
+
+  if (!user || user.tokenVersion !== payload.tokenVersion) return null;
+  return payload.userId;
+};
+
+// const getAccessTokenPayload = (token: string) =>
+//   jwt.verify(token, env.JWT_SECRET) as AccessTokenPayload;
+
+export const requireAuth = async (
   req: Request,
   res: Response,
   next: NextFunction,
@@ -23,16 +47,17 @@ export const requireAuth = (
     return res.status(401).json({ message: "Authentication required" });
   }
 
-  try {
-    const payload = getAccessTokenPayload(token);
-    res.locals.userId = payload.userId;
-    return next();
-  } catch {
+  const userId = await getValidUserId(token);
+
+  if (!userId) {
     return res.status(401).json({ message: "Invalid or expired session" });
   }
+
+  res.locals.userId = userId;
+  return next();
 };
 
-export const optionalAuth = (
+export const optionalAuth = async (
   req: Request,
   res: Response,
   next: NextFunction,
@@ -40,11 +65,9 @@ export const optionalAuth = (
   const token = req.cookies?.access_token as string | undefined;
 
   if (token) {
-    try {
-      res.locals.userId = getAccessTokenPayload(token).userId;
-    } catch {
-      // Public music data remains available when a stale cookie is present.
-    }
+    const userId = await getValidUserId(token);
+
+    if (userId) res.locals.userId = userId;
   }
 
   return next();

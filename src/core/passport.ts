@@ -88,7 +88,9 @@ passport.use(
               avatarUrl: userWithSameEmail.avatarPublicId
                 ? userWithSameEmail.avatarUrl
                 : (googleAvatarUrl ?? userWithSameEmail.avatarUrl),
-              ...(wasEmailVerified ? {} : { password: null }),
+              ...(wasEmailVerified
+                ? {}
+                : { password: null, tokenVersion: { increment: 1 } }),
               emailVerifiedAt: userWithSameEmail.emailVerifiedAt ?? new Date(),
             },
           });

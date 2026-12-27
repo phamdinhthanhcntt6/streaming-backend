@@ -37,12 +37,11 @@ const getClientRedirectUrl = (error?: string) => {
   return url.toString();
 };
 
-const setAccessTokenCookie = (
-  res: Response,
-  user: { id: string; email: string },
-) => {
+type TokenUser = { id: string; email: string; tokenVersion: number };
+
+const setAccessTokenCookie = (res: Response, user: TokenUser) => {
   const token = jwt.sign(
-    { userId: user.id, email: user.email },
+    { userId: user.id, email: user.email, tokenVersion: user.tokenVersion },
     env.JWT_SECRET,
     { expiresIn: "7d" },
   );
@@ -53,15 +52,15 @@ const setAccessTokenCookie = (
   });
 };
 
-const isAuthenticatedUser = (
-  user: unknown,
-): user is { id: string; email: string } =>
+const isAuthenticatedUser = (user: unknown): user is TokenUser =>
   typeof user === "object" &&
   user !== null &&
   "id" in user &&
   typeof user.id === "string" &&
   "email" in user &&
-  typeof user.email === "string";
+  typeof user.email === "string" &&
+  "tokenVersion" in user &&
+  typeof user.tokenVersion === "number";
 
 // [POST] ĐĂNG KÝ
 export const register = async (req: Request, res: Response) => {
@@ -307,12 +306,16 @@ export const changePassword = async (req: Request, res: Response) => {
 
   const hashedPassword = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
 
-  await prisma.user.update({
+  const updateUser = await prisma.user.update({
     where: { id: user.id },
     data: {
       password: hashedPassword,
+      tokenVersion: { increment: 1 },
     },
+    select: { id: true, email: true, tokenVersion: true },
   });
+
+  setAccessTokenCookie(res, updateUser);
 
   return res.status(200).json({
     message: hadPassword
